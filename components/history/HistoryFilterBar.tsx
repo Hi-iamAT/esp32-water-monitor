@@ -45,16 +45,16 @@ export function HistoryFilterBar({
   return (
     <form
       onSubmit={apply}
-      className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+      className="flex flex-wrap items-end gap-3 rounded-2xl border border-[#e3dfd7] bg-[#fffefa] p-4 shadow-[0_1px_3px_rgba(19,42,62,0.05)]"
     >
       <div>
-        <label className="mb-1 block text-xs font-medium text-slate-600">
+        <label className="mb-1 block text-xs font-medium text-[#42586b]">
           Container
         </label>
         <select
           name="container"
           defaultValue={selectedContainerId ?? ""}
-          className="w-48 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          className="w-48 rounded-lg border border-[#d6d1c7] bg-white px-3 py-2 text-sm text-[#132a3e] outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
         >
           {containers.length === 0 && <option value="">No containers</option>}
           {containers.map((c) => (
@@ -66,26 +66,26 @@ export function HistoryFilterBar({
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-medium text-slate-600">
+        <label className="mb-1 block text-xs font-medium text-[#42586b]">
           From
         </label>
         <input
           type="date"
           name="from"
           defaultValue={isoDatePrefix(fromDate)}
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          className="rounded-lg border border-[#d6d1c7] bg-white px-3 py-2 text-sm text-[#132a3e] outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
         />
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-medium text-slate-600">
+        <label className="mb-1 block text-xs font-medium text-[#42586b]">
           To
         </label>
         <input
           type="date"
           name="to"
           defaultValue={isoDatePrefix(toDate)}
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          className="rounded-lg border border-[#d6d1c7] bg-white px-3 py-2 text-sm text-[#132a3e] outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
         />
       </div>
 

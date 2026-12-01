@@ -80,7 +80,7 @@ function AccountCard({
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#d6d1c7] bg-white px-3 py-2 text-sm text-[#132a3e] placeholder:text-[#8294a5] outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
               />
               <button
                 type="submit"
@@ -137,7 +137,7 @@ function AccountCard({
                 value={currentPw}
                 onChange={(e) => setCurrentPw(e.target.value)}
                 autoComplete="current-password"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#d6d1c7] bg-white px-3 py-2 text-sm text-[#132a3e] placeholder:text-[#8294a5] outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
               />
               <input
                 type="password"
@@ -147,7 +147,7 @@ function AccountCard({
                 value={newPw}
                 onChange={(e) => setNewPw(e.target.value)}
                 autoComplete="new-password"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#d6d1c7] bg-white px-3 py-2 text-sm text-[#132a3e] placeholder:text-[#8294a5] outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
               />
               <button
                 type="submit"
@@ -235,7 +235,7 @@ function DeviceConfigCard({ device }: { device: Device }) {
             <select
               value={interval}
               onChange={(e) => setInterval(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="rounded-lg border border-[#d6d1c7] bg-white px-3 py-2 text-sm text-[#132a3e] outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
             >
               {[10, 15, 30, 60, 120, 300, 600, 1800].map((s) => (
                 <option key={s} value={String(s)}>
@@ -261,7 +261,7 @@ function DeviceConfigCard({ device }: { device: Device }) {
                 max="100"
                 value={f.value}
                 onChange={(e) => f.set(e.target.value)}
-                className="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="w-24 rounded-lg border border-[#d6d1c7] bg-white px-3 py-2 text-sm text-[#132a3e] outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
               />
             </div>
           ))}

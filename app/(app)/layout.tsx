@@ -19,7 +19,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <UserPanelServer />
         </Suspense>
       </Sidebar>
-      <main className="min-w-0 flex-1 bg-[#faf7f2] pb-10">{children}</main>
+      <main className="min-w-0 flex-1 bg-[#f6f4ef] text-[#132a3e] pb-10">{children}</main>
     </div>
   );
 }

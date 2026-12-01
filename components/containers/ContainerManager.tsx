@@ -47,19 +47,19 @@ function CalibrateForm({ devices }: { devices: Device[] }) {
 
   if (devices.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 text-center text-sm text-slate-500 dark:text-slate-400">
+      <div className="rounded-2xl border border-dashed border-[#d6d1c7] bg-[#fffefa] p-6 text-center text-sm text-[#5b7083]">
         Register a device first (Devices page), then calibrate containers here.
       </div>
     );
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm transition-colors">
-      <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+    <section className="rounded-2xl border border-[#e3dfd7] bg-[#fffefa] p-5 shadow-[0_1px_3px_rgba(19,42,62,0.05)]">
+      <h2 className="text-base font-semibold text-[#132a3e]">
         Calibrate a new container
       </h2>
-      <p className="mt-1 max-w-xl text-xs text-slate-500 dark:text-slate-400">
-        With the container <strong className="text-slate-900 dark:text-white">empty</strong>, measure the distance from the
+      <p className="mt-1 max-w-xl text-xs text-[#5b7083]">
+        With the container <strong className="text-[#132a3e]">empty</strong>, measure the distance from the
         ultrasonic sensor to the water surface. That reference (D0) defines 0%
         — 100% is the same plane from the other side.
       </p>
@@ -89,13 +89,13 @@ function CalibrateForm({ devices }: { devices: Device[] }) {
       >
         {devices.length > 1 && (
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+            <label className="mb-1 block text-xs font-medium text-[#42586b]">
               Device
             </label>
             <select
               value={deviceId}
               onChange={(e) => setDeviceId(e.target.value)}
-              className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
+              className="rounded-lg border border-[#d6d1c7] bg-white px-3 py-2 text-sm text-[#132a3e] outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
             >
               {devices.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -106,7 +106,7 @@ function CalibrateForm({ devices }: { devices: Device[] }) {
           </div>
         )}
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+          <label className="mb-1 block text-xs font-medium text-[#42586b]">
             Empty-reference distance (cm)
           </label>
           <input
@@ -118,7 +118,7 @@ function CalibrateForm({ devices }: { devices: Device[] }) {
             value={distance}
             onChange={(e) => setDistance(e.target.value)}
             placeholder="e.g. 27.0"
-            className="w-44 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
+            className="w-44 rounded-lg border border-[#d6d1c7] bg-white px-3 py-2 text-sm text-[#132a3e] placeholder:text-[#8294a5] outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
           />
         </div>
         <button
@@ -132,10 +132,10 @@ function CalibrateForm({ devices }: { devices: Device[] }) {
 
       {feedback && (
         <p
-          className={`mt-3 rounded-lg px-3 py-2 text-sm ${
+          className={`mt-3 rounded-lg border px-3 py-2 text-sm ${
             feedback.ok
-              ? "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400"
-              : "bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-red-200 bg-red-50 text-red-700"
           }`}
         >
           {feedback.text}
@@ -154,7 +154,7 @@ function ContainerGrid({
 }) {
   if (containers.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+      <div className="rounded-2xl border border-dashed border-[#d6d1c7] bg-[#fffefa] p-10 text-center text-sm text-[#5b7083]">
         No containers calibrated yet.
       </div>
     );
@@ -199,9 +199,9 @@ function ContainerCard({
 
   return (
     <article
-      className={`rounded-2xl border bg-white dark:bg-slate-900 p-5 shadow-sm transition-colors ${
-        c.is_active ? "border-sky-300 ring-1 ring-sky-200 dark:ring-sky-900/50" : "border-slate-200 dark:border-slate-800"
-      } ${!c.is_active ? "opacity-80" : ""}`}
+      className={`rounded-2xl border bg-[#fffefa] p-5 shadow-[0_1px_3px_rgba(19,42,62,0.05)] ${
+        c.is_active ? "border-sky-300 ring-1 ring-sky-200" : "border-[#e3dfd7]"
+      } ${!c.is_active ? "opacity-85" : ""}`}
     >
       <header className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -211,7 +211,7 @@ function ContainerCard({
                 value={draftName}
                 onChange={(e) => setDraftName(e.target.value)}
                 maxLength={60}
-                className="w-40 rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
+                className="w-40 rounded-lg border border-[#d6d1c7] bg-white px-2 py-1 text-sm text-[#132a3e] outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
                 autoFocus
               />
               <button
@@ -227,17 +227,17 @@ function ContainerCard({
                   setDraftName(c.container_name);
                   setError(null);
                 }}
-                className="rounded-lg bg-slate-200 dark:bg-slate-800 px-2 py-1 text-xs font-medium text-slate-700 dark:text-slate-400"
+                className="rounded-lg bg-[#f2efe8] px-2 py-1 text-xs font-medium text-[#42586b]"
               >
                 ✕
               </button>
             </div>
           ) : (
-            <h3 className="truncate text-base font-semibold text-slate-900 dark:text-white">
+            <h3 className="truncate text-base font-semibold text-[#132a3e]">
               {c.container_name}
             </h3>
           )}
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-xs text-[#5b7083]">
             #{c.container_number} · calibrated{" "}
             {new Date(c.calibrated_at).toLocaleDateString()} · ref{" "}
             {c.empty_distance_cm} cm
@@ -252,12 +252,12 @@ function ContainerCard({
         </div>
       </header>
 
-      <div className="mt-4 flex items-center justify-between rounded-xl bg-slate-50 dark:bg-slate-800/50 px-4 py-3">
+      <div className="mt-4 flex items-center justify-between rounded-xl border border-[#e3dfd7]/80 bg-[#f6f4ef] px-4 py-3">
         <div>
-          <p className="text-2xl font-bold text-slate-900 dark:text-white">
+          <p className="text-2xl font-bold text-[#132a3e]">
             {percent !== null ? `${percent}%` : "—"}
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-[#5b7083]">
             {current
               ? `${current.water_height_cm} cm water · ${current.free_space_cm} cm free`
               : "No readings yet"}
@@ -270,7 +270,7 @@ function ContainerCard({
         {!editing && (
           <button
             onClick={() => setEditing(true)}
-            className="rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-400 hover:border-slate-400"
+            className="rounded-lg border border-[#d6d1c7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#42586b] hover:border-[#b8b1a5]"
           >
             Rename
           </button>
@@ -284,7 +284,7 @@ function ContainerCard({
                 if (res.error) setError(res.error);
               })
             }
-            className="rounded-lg border border-sky-300 dark:border-sky-900 bg-sky-50 dark:bg-sky-900/20 px-2.5 py-1.5 text-xs font-medium text-sky-700 dark:text-sky-400 hover:bg-sky-100 dark:hover:bg-sky-900/30"
+            className="rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1.5 text-xs font-medium text-sky-700 hover:bg-sky-100"
           >
             Set active
           </button>
@@ -298,21 +298,21 @@ function ContainerCard({
                 if (res.error) setError(res.error);
               })
             }
-            className="rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-400 hover:border-slate-400"
+            className="rounded-lg border border-[#d6d1c7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#42586b] hover:border-[#b8b1a5]"
           >
             Deactivate
           </button>
         )}
         <a
           href={`/history?container=${c.id}`}
-          className="ml-auto rounded-lg bg-slate-900 dark:bg-sky-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-slate-700 dark:hover:bg-sky-500"
+          className="ml-auto rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-sky-500"
         >
           View history →
         </a>
       </footer>
 
       {error && (
-        <p className="mt-2 rounded-lg bg-red-50 dark:bg-red-900/20 px-2 py-1 text-xs text-red-600 dark:text-red-400">
+        <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700">
           {error}
         </p>
       )}
