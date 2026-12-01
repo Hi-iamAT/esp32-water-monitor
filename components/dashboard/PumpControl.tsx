@@ -185,7 +185,7 @@ export function PumpControl({
           className={`rounded-xl px-3 py-2.5 text-sm font-semibold ring-1 ring-inset transition-colors disabled:opacity-60 ${
             actualMode === "AUTO"
               ? "bg-emerald-600 text-white ring-emerald-600 hover:bg-emerald-500"
-              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 ring-slate-300 dark:ring-slate-700 hover:border-slate-400 dark:hover:ring-slate-600"
+              : "bg-stone-50 text-stone-700 ring-stone-300 hover:bg-stone-100"
           }`}
         >
           {pending === "AUTO" ? "Saving…" : "AUTO"}
@@ -204,7 +204,7 @@ export function PumpControl({
         <button
           disabled={pending !== null}
           onClick={() => send("MANUAL", "OFF")}
-          className="rounded-xl bg-slate-800 dark:bg-slate-800 px-3 py-2.5 text-sm font-semibold text-white ring-1 ring-inset ring-slate-800 dark:ring-slate-700 transition-colors hover:bg-slate-700 dark:hover:bg-slate-700 disabled:opacity-60"
+          className="rounded-xl bg-stone-800 px-3 py-2.5 text-sm font-semibold text-white ring-1 ring-inset ring-stone-800 transition-colors hover:bg-stone-700 disabled:opacity-60"
         >
           Manual OFF
         </button>
@@ -212,41 +212,41 @@ export function PumpControl({
 
       {/* Device waiting / lockout banners */}
       {systemStarted === false && (
-        <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-300">
+        <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
           Waiting for OK on device — press OK on the ESP32 to choose AUTO (1×) or MANUAL (2×) before the pump can run.
         </p>
       )}
       {pumpLocked === true && (
-        <p className="mt-3 rounded-lg bg-red-50 dark:bg-red-900/20 px-3 py-2 text-xs font-medium text-red-700 dark:text-red-400">
+        <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
           Pump locked by RESET or max runtime — press RESET on the ESP32 to unlock.
         </p>
       )}
 
       {/* Command state vs reported device state */}
       {(shown || actualMode) && (
-        <div className="mt-3 space-y-1 rounded-xl bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-xs text-slate-600 dark:text-slate-400">
+        <div className="mt-3 space-y-1 rounded-xl border border-stone-200/80 bg-stone-50/90 px-3.5 py-2.5 text-xs text-stone-600">
           {shown && (
             <div>
               Saved command:{" "}
-              <strong className="text-slate-900 dark:text-white">
+              <strong className="text-stone-900">
                 {shown.mode}
                 {shown.mode === "MANUAL" ? ` + ${shown.pump}` : ""}
               </strong>
               {manualActive && (
                 <>
                   {" "}· expires in{" "}
-                  <span className="font-mono text-slate-900 dark:text-white">
+                  <span className="font-mono font-medium text-stone-900">
                     {secondsLeft !== null && secondsLeft > 0
                       ? `${secondsLeft}s`
                       : "expired"}
                   </span>
                   {" "}·{" "}
                   {acknowledged ? (
-                    <span className="text-emerald-600 dark:text-emerald-400">
+                    <span className="font-medium text-emerald-700">
                       device acknowledged ✓
                     </span>
                   ) : (
-                    <span className="text-amber-600 dark:text-amber-400">
+                    <span className="font-medium text-amber-700">
                       waiting for device acknowledgement
                     </span>
                   )}
@@ -257,12 +257,12 @@ export function PumpControl({
           )}
           <div>
             Device mode (reported):{" "}
-            <strong className="text-slate-900 dark:text-white">
+            <strong className="text-stone-900">
               {actualMode ?? "—"}
             </strong>
           </div>
           {modeMismatch && shown && actualMode && (
-            <div className="text-amber-600 dark:text-amber-400">
+            <div className="font-medium text-amber-800">
               ⚠ Saved command ({shown.mode}) differs from device&apos;s reported mode ({actualMode}) — changed locally on device or awaiting sync.
             </div>
           )}
@@ -272,10 +272,10 @@ export function PumpControl({
       {/* Feedback */}
       {feedback && (
         <p
-          className={`mt-3 rounded-lg px-3 py-2 text-sm ${
+          className={`mt-3 rounded-xl border px-3 py-2 text-sm ${
             feedback.ok
-              ? "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400"
-              : "bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-red-200 bg-red-50 text-red-700"
           }`}
         >
           {feedback.text}
@@ -283,7 +283,7 @@ export function PumpControl({
       )}
 
       {/* Safety warning */}
-      <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+      <p className="mt-3 rounded-xl border border-amber-200/80 bg-amber-50/80 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900">
         ⚠ Safety cutoffs stop the pump even in MANUAL mode: invalid sensor,
         tank full ({autoOffPercent}%), max runtime (15 min), pump locked by
         RESET, or system not started. AUTO turns the pump on at ≤ {autoOnPercent}%.

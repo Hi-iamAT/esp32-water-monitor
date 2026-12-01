@@ -13,16 +13,16 @@ export function Card({
 }) {
   return (
     <section
-      className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm ${className}`}
+      className={`rounded-2xl border border-stone-200/90 bg-[#fffdf9] p-5 shadow-[0_1px_3px_rgba(28,25,23,0.04)] ${className}`}
     >
       {(title || action) && (
         <header className="mb-4 flex items-start justify-between gap-3">
           <div>
             {title && (
-              <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
+              <h2 className="text-sm font-semibold text-stone-900">{title}</h2>
             )}
             {subtitle && (
-              <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
+              <p className="mt-0.5 text-xs text-stone-500">{subtitle}</p>
             )}
           </div>
           {action}
@@ -46,19 +46,19 @@ export function Stat({
 }) {
   return (
     <div
-      className={`rounded-2xl border p-5 shadow-sm ${
+      className={`rounded-2xl border p-5 shadow-[0_1px_3px_rgba(28,25,23,0.04)] ${
         accent
-          ? "border-sky-200 bg-gradient-to-br from-sky-50 to-cyan-50"
-          : "border-slate-200 bg-white"
+          ? "border-amber-200/80 bg-gradient-to-br from-amber-50/80 via-[#fffdf9] to-orange-50/40"
+          : "border-stone-200/90 bg-[#fffdf9]"
       }`}
     >
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+      <p className="text-xs font-medium uppercase tracking-wide text-stone-500">
         {label}
       </p>
-      <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
+      <p className="mt-2 text-3xl font-bold tracking-tight text-stone-900">
         {value}
       </p>
-      {sub && <p className="mt-1 text-xs text-slate-500">{sub}</p>}
+      {sub && <p className="mt-1 text-xs text-stone-500">{sub}</p>}
     </div>
   );
 }

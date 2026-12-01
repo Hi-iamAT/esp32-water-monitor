@@ -150,10 +150,10 @@ export function DashboardView({
             autoOffPercent={autoOffPercent}
           />
 
-          <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+          <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-stone-100 pt-4 text-sm">
             <PumpRow label="Pump state (actual)">
               {actualPump === null ? (
-                <span className="text-slate-400 dark:text-slate-500">
+                <span className="text-stone-400">
                   — (needs firmware + migration)
                 </span>
               ) : (
@@ -164,7 +164,7 @@ export function DashboardView({
             </PumpRow>
             <PumpRow label="Control mode">
               {actualMode ?? (
-                <span className="text-slate-400 dark:text-slate-500">—</span>
+                <span className="text-stone-400">—</span>
               )}
             </PumpRow>
             <PumpRow label="Current run">
@@ -178,20 +178,20 @@ export function DashboardView({
             </PumpRow>
             <PumpRow label="Est. fill rate">
               {fillRatePerMin === null ? (
-                <span className="text-slate-400 dark:text-slate-500">not enough data</span>
+                <span className="text-stone-400">not enough data</span>
               ) : (
-                <span className="text-sky-700 dark:text-sky-400">
+                <span className="text-amber-700">
                   ≈ {fillRatePerMin.toFixed(2)} %/min
                 </span>
               )}
             </PumpRow>
             <PumpRow label="Est. time to 100%">
               {etaSeconds === null ? (
-                <span className="text-slate-400 dark:text-slate-500">
+                <span className="text-stone-400">
                   {rising ? "—" : "level not rising"}
                 </span>
               ) : (
-                <span className="text-sky-700 dark:text-sky-400">
+                <span className="text-amber-700">
                   ≈ {formatDuration(etaSeconds)} (estimate)
                 </span>
               )}
@@ -319,7 +319,7 @@ const STOP_REASON_LABEL: Record<string, string> = {
 function PumpEventsTable({ events }: { events: PumpEvent[] }) {
   if (events.length === 0) {
     return (
-      <p className="py-8 text-center text-sm text-slate-400 dark:text-slate-500">
+      <p className="py-8 text-center text-sm text-stone-400">
         No pump transitions recorded yet. Requires{" "}
         <code className="font-mono">supabase/schema-pump.sql</code> and the
         updated firmware (which reports pump status).
@@ -330,17 +330,17 @@ function PumpEventsTable({ events }: { events: PumpEvent[] }) {
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-slate-200 dark:border-slate-700 text-left text-xs uppercase tracking-wide text-slate-400 dark:text-slate-500">
+          <tr className="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500">
             <th className="pb-2 pr-3 font-medium">Time</th>
             <th className="pb-2 pr-3 font-medium">Event</th>
             <th className="pb-2 pr-3 font-medium">Runtime</th>
             <th className="pb-2 font-medium">Reason</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+        <tbody className="divide-y divide-stone-100">
           {events.slice(0, 10).map((e) => (
             <tr key={e.id}>
-              <td className="py-2 pr-3 text-slate-600 dark:text-slate-300">
+              <td className="py-2.5 pr-3 text-stone-700">
                 {new Date(e.occurred_at).toLocaleString([], {
                   month: "short",
                   day: "numeric",
@@ -348,15 +348,15 @@ function PumpEventsTable({ events }: { events: PumpEvent[] }) {
                   minute: "2-digit",
                 })}
               </td>
-              <td className="py-2 pr-3">
+              <td className="py-2.5 pr-3">
                 <StatusChip variant={e.event_type === "STARTED" ? "online" : "offline"}>
                   {e.event_type === "STARTED" ? "Started" : "Stopped"}
                 </StatusChip>
               </td>
-              <td className="py-2 pr-3 text-slate-600 dark:text-slate-300">
+              <td className="py-2.5 pr-3 font-medium text-stone-800">
                 {e.runtime_seconds !== null ? formatDuration(e.runtime_seconds) : "—"}
               </td>
-              <td className="py-2 text-slate-600 dark:text-slate-300">
+              <td className="py-2.5 text-stone-600">
                 {e.stop_reason
                   ? (STOP_REASON_LABEL[e.stop_reason] ?? e.stop_reason)
                   : "—"}
@@ -372,10 +372,10 @@ function PumpEventsTable({ events }: { events: PumpEvent[] }) {
 function PumpRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
+      <dt className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
         {label}
       </dt>
-      <dd className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+      <dd className="mt-0.5 font-semibold text-stone-900">
         {children}
       </dd>
     </div>
