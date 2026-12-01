@@ -35,6 +35,7 @@ type Payload = {
   firmware_version?: string;
   wifi_rssi?: number;
   mode?: "reading" | "calibration";
+  empty_distance_cm?: number | string;
 
   /* SmartFill 2.0 — ACTUAL pump state reported by the device. */
   pump_status?: boolean;
@@ -121,6 +122,72 @@ export async function POST(request: NextRequest) {
       .limit(1)
       .maybeSingle();
     container = (activeRow.data ?? null) as Container | null;
+  }
+
+  if (!container) {
+    // Allow auto-creating the first container when the device reports empty_distance_cm.
+    const reportedEmpty = toNumber(body.empty_distance_cm);
+    if (reportedEmpty === null || reportedEmpty <= 0 || reportedEmpty > 400) {
+      return json(
+        { ok: false, error: "no_container", hint: "calibrate a container or send container_id" },
+        404,
+      );
+    }
+  }
+
+  /* ── 2b. Auto-create a new container on new device calibration ── */
+  const reportedEmpty = toNumber(body.empty_distance_cm);
+  if (
+    reportedEmpty !== null &&
+    reportedEmpty > 0 &&
+    reportedEmpty <= 400
+  ) {
+    const roundedEmpty = Math.round(reportedEmpty * 10) / 10;
+    const currentEmpty = container ? Number(container.empty_distance_cm) : null;
+    const heightChanged =
+      currentEmpty === null || Math.abs(currentEmpty - roundedEmpty) >= 0.3;
+
+    if (body.mode === "calibration" || heightChanged) {
+      const inserted = await supabase
+        .from("containers")
+        .insert({ device_id: device.id, empty_distance_cm: roundedEmpty })
+        .select("*")
+        .single();
+
+      if (!inserted.error && inserted.data) {
+        const newContainer = inserted.data as Container;
+        await supabase
+          .from("containers")
+          .update({ is_active: false })
+          .eq("device_id", device.id)
+          .neq("id", newContainer.id);
+        await supabase
+          .from("containers")
+          .update({ is_active: true })
+          .eq("id", newContainer.id);
+        await supabase
+          .from("devices")
+          .update({ calibration_pending: false })
+          .eq("id", device.id);
+
+        await supabase.from("device_events").insert([
+          {
+            device_id: device.id,
+            container_id: newContainer.id,
+            event_type: "calibration_completed",
+            message: `Auto-calibrated ${newContainer.container_name} at ${roundedEmpty.toFixed(1)} cm reference from device.`,
+          },
+          {
+            device_id: device.id,
+            container_id: newContainer.id,
+            event_type: "container_changed",
+            message: `Active container switched to ${newContainer.container_name}.`,
+          },
+        ]);
+
+        container = newContainer;
+      }
+    }
   }
 
   if (!container) {
