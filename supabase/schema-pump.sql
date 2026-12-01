@@ -21,6 +21,10 @@ alter table public.readings
   add column if not exists control_mode text;
 alter table public.readings
   add column if not exists pump_runtime_seconds integer;
+alter table public.readings
+  add column if not exists system_started boolean;
+alter table public.readings
+  add column if not exists pump_locked boolean;
 
 -- ------------------------------------------------------------
 -- 2. device_commands — one CURRENT command per device

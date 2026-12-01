@@ -48,8 +48,8 @@ export function DashboardView({
     actualPump !== null || latestReading?.control_mode !== undefined
       ? (latestReading?.control_mode ?? (actualPump !== null ? "AUTO" : null))
       : null;
-  const autoOnPercent = Number(device.threshold_led25);
-  const autoOffPercent = Number(device.threshold_buzzer);
+  const autoOnPercent = 10;
+  const autoOffPercent = 100;
 
   /* Estimated filling rate + time to target (clearly labelled estimates,
      only when enough valid readings exist and the level is rising). */
@@ -144,6 +144,8 @@ export function DashboardView({
             deviceOnline={Boolean(device.is_online || device.online)}
             command={snap.command}
             actualMode={actualMode}
+            systemStarted={latestReading?.system_started ?? null}
+            pumpLocked={latestReading?.pump_locked ?? null}
             autoOnPercent={autoOnPercent}
             autoOffPercent={autoOffPercent}
           />
@@ -298,10 +300,17 @@ function formatClock(iso: string): string {
 }
 
 const STOP_REASON_LABEL: Record<string, string> = {
+  AUTO_LOW: "auto (low level)",
+  MANUAL_CMD: "manual command",
+  TANK_FULL: "tank full",
   TARGET_REACHED: "target reached",
   MANUAL_OFF: "manual off",
+  MANUAL_EXPIRED: "manual timeout",
   SENSOR_INVALID: "sensor invalid",
+  SENSOR_ERROR: "sensor error",
   MAX_RUNTIME: "max runtime",
+  LOCKOUT: "locked by RESET",
+  NOT_STARTED: "system not started",
   COMMAND_EXPIRED: "command expired",
   DEVICE_REBOOT: "device reboot",
   SAFETY_CUTOFF: "safety cutoff",

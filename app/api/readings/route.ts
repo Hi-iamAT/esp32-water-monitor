@@ -40,8 +40,11 @@ type Payload = {
   pump_status?: boolean;
   control_mode?: string;
   pump_runtime_seconds?: number | string;
-  /** Firmware-supplied reason (only meaningful when the pump stopped). */
+  system_started?: boolean;
+  pump_locked?: boolean;
+  /** Firmware-supplied reason (e.g. AUTO_LOW, MANUAL_CMD, TANK_FULL, MAX_RUNTIME). */
   stop_reason?: string;
+  reason?: string;
 };
 
 const CORS = {
@@ -185,23 +188,40 @@ export async function POST(request: NextRequest) {
     pump_status: body.pump_status ?? null,
     control_mode: controlMode,
     pump_runtime_seconds: pumpRuntimeSeconds,
+    system_started: typeof body.system_started === "boolean" ? body.system_started : null,
+    pump_locked: typeof body.pump_locked === "boolean" ? body.pump_locked : null,
     recorded_at: new Date().toISOString(),
   };
 
-  const insertResult = await supabase
+  const baseRow = {
+    device_id: reading.device_id,
+    container_id: reading.container_id,
+    distance_cm: reading.distance_cm,
+    water_height_cm: reading.water_height_cm,
+    water_level_percent: reading.water_level_percent,
+    free_space_cm: reading.free_space_cm,
+    sensor_valid: reading.sensor_valid,
+    pump_status: reading.pump_status,
+    control_mode: reading.control_mode,
+    pump_runtime_seconds: reading.pump_runtime_seconds,
+  };
+
+  const extraFields =
+    reading.system_started !== null || reading.pump_locked !== null
+      ? {
+          ...(reading.system_started !== null ? { system_started: reading.system_started } : {}),
+          ...(reading.pump_locked !== null ? { pump_locked: reading.pump_locked } : {}),
+        }
+      : {};
+
+  let insertResult = await supabase
     .from("readings")
-    .insert({
-      device_id: reading.device_id,
-      container_id: reading.container_id,
-      distance_cm: reading.distance_cm,
-      water_height_cm: reading.water_height_cm,
-      water_level_percent: reading.water_level_percent,
-      free_space_cm: reading.free_space_cm,
-      sensor_valid: reading.sensor_valid,
-      pump_status: reading.pump_status,
-      control_mode: reading.control_mode,
-      pump_runtime_seconds: reading.pump_runtime_seconds,
-    });
+    .insert({ ...baseRow, ...extraFields });
+
+  // Graceful fallback if schema-pump.sql hasn't been re-run for system_started/pump_locked.
+  if (insertResult.error && Object.keys(extraFields).length > 0) {
+    insertResult = await supabase.from("readings").insert(baseRow);
+  }
   if (insertResult.error) {
     return json({ ok: false, error: "storage_failed" }, 500);
   }
@@ -213,19 +233,43 @@ export async function POST(request: NextRequest) {
   const prevPump = previous?.pump_status ?? null;
   const reportedPump = body.pump_status ?? null;
   if (reportedPump !== null && prevPump !== null && reportedPump !== prevPump) {
+    const eventReason = body.stop_reason ?? body.reason ?? null;
     if (reportedPump) {
       await supabase.from("pump_events").insert({
         device_code: device.device_code,
         event_type: "STARTED",
+        stop_reason: eventReason,
       });
     } else {
+      // Device reports 0 once the pump is off; compute runtime from the
+      // matching STARTED row when no positive runtime was provided.
+      let durationSeconds: number | null =
+        pumpRuntimeSeconds !== null && pumpRuntimeSeconds > 0
+          ? pumpRuntimeSeconds
+          : null;
+      if (durationSeconds === null) {
+        const { data: lastStarted } = await supabase
+          .from("pump_events")
+          .select("occurred_at")
+          .eq("device_code", device.device_code)
+          .eq("event_type", "STARTED")
+          .order("occurred_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (lastStarted?.occurred_at) {
+          durationSeconds = Math.max(
+            0,
+            Math.round(
+              (Date.now() - new Date(lastStarted.occurred_at).getTime()) / 1000,
+            ),
+          );
+        }
+      }
       await supabase.from("pump_events").insert({
         device_code: device.device_code,
         event_type: "STOPPED",
-        runtime_seconds: pumpRuntimeSeconds ?? undefined,
-        // If the firmware doesn't supply a reason yet, store null
-        // rather than guessing.
-        stop_reason: body.stop_reason ?? null,
+        runtime_seconds: durationSeconds ?? undefined,
+        stop_reason: eventReason,
       });
     }
   }

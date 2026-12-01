@@ -63,6 +63,10 @@ export type Reading = {
   control_mode?: ControlMode | null
   /** Current continuous run duration in seconds (optional/legacy rows). */
   pump_runtime_seconds?: number | null
+  /** Whether the user has pressed OK on the device to start the system. */
+  system_started?: boolean | null
+  /** Whether the pump is locked out locally (RESET button or max runtime). */
+  pump_locked?: boolean | null
 }
 
 export type ControlMode = "AUTO" | "MANUAL"

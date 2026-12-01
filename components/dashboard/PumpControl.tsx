@@ -28,6 +28,10 @@ type Props = {
   command: CommandInfo | null;
   /** ACTUAL state reported by the device, from the latest reading. */
   actualMode: ControlMode | null;
+  /** Whether the device has started (user pressed OK after boot/calibration). */
+  systemStarted?: boolean | null;
+  /** Whether the pump is locked out locally (RESET button or max runtime). */
+  pumpLocked?: boolean | null;
   /** AUTO thresholds the device runs with (start / high cutoff). */
   autoOnPercent: number;
   autoOffPercent: number;
@@ -38,6 +42,8 @@ export function PumpControl({
   deviceOnline,
   command,
   actualMode,
+  systemStarted = null,
+  pumpLocked = null,
   autoOnPercent,
   autoOffPercent,
 }: Props) {
@@ -48,12 +54,12 @@ export function PumpControl({
   /** Command the user last saved through this UI (for expiry countdown). */
   const [saved, setSaved] = useState<CommandInfo | null>(null);
   const rateLimited = useRef(0);
-  const savedRef = useRef<CommandInfo | null>(null);
-  useEffect(() => {
-    savedRef.current = saved;
-  }, [saved]);
 
   const shown: CommandInfo | null = saved ?? command;
+  const shownRef = useRef<CommandInfo | null>(shown);
+  useEffect(() => {
+    shownRef.current = shown;
+  }, [shown]);
 
   /* Countdown until the saved MANUAL ON expires. */
   const [now, setNow] = useState(() => Date.now());
@@ -71,7 +77,7 @@ export function PumpControl({
 
     if (mode === "MANUAL" && pump === "ON" && !silent) {
       const confirmed = window.confirm(
-        `Request pump ON?\n\nThe pump will run only while the command is valid (re-checked every few seconds) and the ESP32's safety cutoffs permit it (invalid sensor, high level ${autoOffPercent}%, or max runtime stop it).\nEnsure the tank can receive water.`,
+        `Request pump ON?\n\nThe pump will run only while the command is valid (re-checked every few seconds) and the ESP32's safety cutoffs permit it (invalid sensor, tank full at ${autoOffPercent}%, max runtime, pump locked by RESET, or system not started).\nEnsure the tank can receive water.`,
       );
       if (!confirmed) return;
     }
@@ -151,11 +157,11 @@ export function PumpControl({
   });
   useEffect(() => {
     const t = setInterval(() => {
-      const c = savedRef.current;
+      const c = shownRef.current;
       const left = c?.expires_at
         ? new Date(c.expires_at).getTime() - Date.now()
         : Infinity;
-      if (c && c.mode === "MANUAL" && c.pump === "ON" && left <= 15_000) {
+      if (c && c.mode === "MANUAL" && c.pump === "ON" && left > 0 && left <= 15_000) {
         void sendRef.current("MANUAL", "ON", { silent: true });
       }
     }, 6_000);
@@ -167,6 +173,7 @@ export function PumpControl({
     : null;
   const manualActive = shown?.mode === "MANUAL" && shown.pump === "ON";
   const acknowledged = Boolean(shown?.acknowledged_at);
+  const modeMismatch = Boolean(actualMode && shown && actualMode !== shown.mode);
 
   return (
     <div>
@@ -203,31 +210,62 @@ export function PumpControl({
         </button>
       </div>
 
-      {/* Command state for the user */}
-      {shown && (
-        <div className="mt-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-xs text-slate-600 dark:text-slate-400">
-          Saved command: <strong className="text-slate-900 dark:text-white">{shown.mode}{shown.mode === "MANUAL" ? ` + ${shown.pump}` : ""}</strong>
-          {manualActive && (
-            <>
-              {" "}· expires in{" "}
-              <span className="font-mono text-slate-900 dark:text-white">
-                {secondsLeft !== null && secondsLeft > 0
-                  ? `${secondsLeft}s`
-                  : "expired"}
-              </span>
-              {" "}·{" "}
-              {acknowledged ? (
-                <span className="text-emerald-600 dark:text-emerald-400">
-                  device acknowledged ✓
-                </span>
-              ) : (
-                <span className="text-amber-600 dark:text-amber-400">
-                  waiting for device acknowledgement
-                </span>
+      {/* Device waiting / lockout banners */}
+      {systemStarted === false && (
+        <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-300">
+          Waiting for OK on device — press OK on the ESP32 to choose AUTO (1×) or MANUAL (2×) before the pump can run.
+        </p>
+      )}
+      {pumpLocked === true && (
+        <p className="mt-3 rounded-lg bg-red-50 dark:bg-red-900/20 px-3 py-2 text-xs font-medium text-red-700 dark:text-red-400">
+          Pump locked by RESET or max runtime — press RESET on the ESP32 to unlock.
+        </p>
+      )}
+
+      {/* Command state vs reported device state */}
+      {(shown || actualMode) && (
+        <div className="mt-3 space-y-1 rounded-xl bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-xs text-slate-600 dark:text-slate-400">
+          {shown && (
+            <div>
+              Saved command:{" "}
+              <strong className="text-slate-900 dark:text-white">
+                {shown.mode}
+                {shown.mode === "MANUAL" ? ` + ${shown.pump}` : ""}
+              </strong>
+              {manualActive && (
+                <>
+                  {" "}· expires in{" "}
+                  <span className="font-mono text-slate-900 dark:text-white">
+                    {secondsLeft !== null && secondsLeft > 0
+                      ? `${secondsLeft}s`
+                      : "expired"}
+                  </span>
+                  {" "}·{" "}
+                  {acknowledged ? (
+                    <span className="text-emerald-600 dark:text-emerald-400">
+                      device acknowledged ✓
+                    </span>
+                  ) : (
+                    <span className="text-amber-600 dark:text-amber-400">
+                      waiting for device acknowledgement
+                    </span>
+                  )}
+                </>
               )}
-            </>
+              {!deviceOnline && " · device offline — it will apply the command on reconnect (AUTO keeps working locally)"}
+            </div>
           )}
-          {!deviceOnline && " · device offline — it will apply the command on reconnect (AUTO keeps working locally)"}
+          <div>
+            Device mode (reported):{" "}
+            <strong className="text-slate-900 dark:text-white">
+              {actualMode ?? "—"}
+            </strong>
+          </div>
+          {modeMismatch && shown && actualMode && (
+            <div className="text-amber-600 dark:text-amber-400">
+              ⚠ Saved command ({shown.mode}) differs from device&apos;s reported mode ({actualMode}) — changed locally on device or awaiting sync.
+            </div>
+          )}
         </div>
       )}
 
@@ -247,8 +285,9 @@ export function PumpControl({
       {/* Safety warning */}
       <p className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
         ⚠ Safety cutoffs stop the pump even in MANUAL mode: invalid sensor,
-        level ≥ {autoOffPercent}% (AUTO turns it on at ≤ {autoOnPercent}%),
-        or maximum continuous runtime. Commands are requests, not overrides.
+        tank full ({autoOffPercent}%), max runtime (15 min), pump locked by
+        RESET, or system not started. AUTO turns the pump on at ≤ {autoOnPercent}%.
+        Commands are requests, not overrides.
       </p>
     </div>
   );
