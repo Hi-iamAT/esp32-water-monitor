@@ -60,8 +60,9 @@ function CalibrateForm({ devices }: { devices: Device[] }) {
       </h2>
       <p className="mt-1 max-w-xl text-xs text-[#5b7083]">
         With the container <strong className="text-[#132a3e]">empty</strong>, measure the distance from the
-        ultrasonic sensor to the water surface. That reference (D0) defines 0%
-        — 100% is the same plane from the other side.
+        ultrasonic sensor to the water surface. That reference (D0) defines 0%.
+        100% is reached 2 cm below the sensor — the HC-SR04 blind zone is
+        excluded from the usable height (matching the device firmware).
       </p>
 
       <form

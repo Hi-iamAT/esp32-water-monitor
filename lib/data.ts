@@ -11,6 +11,7 @@ import type {
   Reading,
 } from "@/types/database";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
+import { SENSOR_BLIND_OFFSET_CM } from "@/lib/level";
 import { deriveOnline } from "@/lib/view-helpers";
 import type {
   ContainersData,
@@ -481,15 +482,23 @@ function mockReadingFor(
   now: Date,
   percent: number,
 ): Reading {
-  const height = (emptyDistance * percent) / 100;
+  // Demo data follows the real conventions: 100% is reached 2 cm below the
+  // sensor (blind zone), and free space excludes those 2 cm.
+  const usableHeight = Math.max(emptyDistance - SENSOR_BLIND_OFFSET_CM, 0.01);
+  const height = (usableHeight * percent) / 100;
+  const distance = Math.max(
+    SENSOR_BLIND_OFFSET_CM,
+    emptyDistance - height,
+  );
   return {
     id: Math.floor(now.getTime() / 1000) % 1000000,
     device_id: "mock-device-1",
     container_id: containerId,
-    distance_cm: Math.round((emptyDistance - height) * 10) / 10,
+    distance_cm: Math.round(distance * 10) / 10,
     water_height_cm: Math.round(height * 10) / 10,
     water_level_percent: percent,
-    free_space_cm: Math.round((emptyDistance - height) * 10) / 10,
+    free_space_cm:
+      Math.round(Math.max(0, distance - SENSOR_BLIND_OFFSET_CM) * 10) / 10,
     sensor_valid: true,
     /* Demo pump data: in AUTO the pump runs while the tank isn't full. */
     pump_status: percent <= 85,
@@ -564,15 +573,17 @@ function mockHistory(params: { containerId?: string; from?: string; to?: string 
     const t = new Date(now.getTime() - (95 - i) * 30 * 60_000);
     const wave = 40 + 30 * Math.sin((i / 96) * Math.PI * 1.5);
     const percent = Math.round((wave + (i % 7)) * 10) / 10;
-    const height = Math.round(27 * (percent / 100) * 10) / 10;
+    const usable = 27 - SENSOR_BLIND_OFFSET_CM;
+    const height = Math.round(usable * (percent / 100) * 10) / 10;
+    const distance = Math.round((27 - height) * 10) / 10;
     return {
       id: i + 1,
       device_id: "mock-device-1",
       container_id: selected,
-      distance_cm: Math.round((27 - height) * 10) / 10,
+      distance_cm: distance,
       water_height_cm: height,
       water_level_percent: percent,
-      free_space_cm: Math.round((27 - height) * 10) / 10,
+      free_space_cm: Math.round(Math.max(0, distance - SENSOR_BLIND_OFFSET_CM) * 10) / 10,
       sensor_valid: i % 40 !== 23,
       recorded_at: t.toISOString(),
     };

@@ -104,7 +104,10 @@ export function DashboardView({
           }
           sub={
             activeContainer
-              ? `reference ${activeContainer.empty_distance_cm} cm`
+              ? `ref ${activeContainer.empty_distance_cm} cm · usable ${Math.max(
+                  Number(activeContainer.empty_distance_cm) - 2,
+                  0,
+                )} cm (2 cm blind zone)`
               : undefined
           }
         />
@@ -113,7 +116,7 @@ export function DashboardView({
           value={
             latestReading?.sensor_valid ? `${latestReading.free_space_cm} cm` : "—"
           }
-          sub={latestReading?.sensor_valid ? "surface → reference plane" : undefined}
+          sub={latestReading?.sensor_valid ? "surface → 2 cm blind-zone edge" : undefined}
         />
         <Stat
           label="Device status"

@@ -1,24 +1,35 @@
 /**
- * Shared water-level math — the single source of truth for both the
- * ESP32 firmware and the server-side ingest API.
+ * Shared water-level math — the single source of truth for the
+ * server-side ingest API (the ESP32 firmware mirrors this in
+ * `SmartFill.ino` with `SENSOR_TO_RIM_OFFSET_CM`).
  *
  * Conventions (identical on device and server):
  *  - `emptyDistanceCm` (D0): sensor → water-surface distance measured during
  *    calibration with the container EMPTY. It is the reference plane, not
  *    necessarily the physical container height.
  *  - `distanceCm` (d): current sensor → water-surface distance.
- *  - water_height_cm = D0 − d        (0 when empty, D0 when "full")
- *  - percent         = (D0 − d)/D0 × 100, clamped 0…100
- *  - free_space_cm   = d              (water surface up to the reference plane)
+ *  - The top 2 cm directly below the sensor can never be measured (HC-SR04
+ *    blind zone / sensor-to-rim offset), so the usable fill height is
+ *    `D0 − 2 cm` — NOT `D0`.
+ *  - water_height_cm = D0 − d        (0 when empty, D0−2 at the blind zone)
+ *  - percent         = (D0 − d)/(D0 − 2) × 100, clamped 0…100
+ *  - free_space_cm   = max(0, d − 2)  (surface up to the blind-zone edge)
  *
- * Example (from the project outline):  D0 = 27.0, d = 8.6
- *   → height 18.4 cm, percent 68 %, free space 8.6 cm
+ * Example: D0 = 27.0, d = 8.6
+ *   → height 18.4 cm, percent 73.6 %, free space 6.6 cm
  */
 
 /** HC-SR04 style sensor: echoes closer than ~2 cm are unreliable. */
 export const SENSOR_MIN_DISTANCE_CM = 2
 /** HC-SR04 style sensor: max unobstructed range (~4 m). */
 export const SENSOR_MAX_DISTANCE_CM = 400
+
+/**
+ * Blind zone / sensor-to-rim offset, in cm. Must match the firmware's
+ * `SENSOR_TO_RIM_OFFSET_CM` (2.0f): the percentage is measured against the
+ * usable height `D0 − 2` and the free space excludes the top 2 cm.
+ */
+export const SENSOR_BLIND_OFFSET_CM = 2
 
 /** A distance this far beyond the calibration reference is treated as invalid. */
 export const DISTANCE_OVERFLOW_MARGIN_FACTOR = 1.2
@@ -80,13 +91,23 @@ export function computeLevel(
       sensorValid: false,
     }
   }
-  const waterHeightCm = Math.max(0, emptyDistanceCm - distanceCm)
-  const percent = clamp((waterHeightCm / emptyDistanceCm) * 100, 0, 100)
+  // Usable fill height ends 2 cm below the sensor (blind zone) — matches
+  // the firmware: percent = height / (D0 − 2) × 100.
+  const usableHeightCm = Math.max(
+    emptyDistanceCm - SENSOR_BLIND_OFFSET_CM,
+    0.01,
+  )
+  const waterHeightCm = Math.min(
+    Math.max(0, emptyDistanceCm - distanceCm),
+    usableHeightCm,
+  )
+  const percent = clamp((waterHeightCm / usableHeightCm) * 100, 0, 100)
   return {
     distanceCm: round(distanceCm, 2),
     waterHeightCm: round(waterHeightCm, 2),
     waterLevelPercent: round(percent, 1),
-    freeSpaceCm: round(distanceCm, 2),
+    // Free space excludes the unmeasurable 2 cm below the sensor.
+    freeSpaceCm: round(Math.max(0, distanceCm - SENSOR_BLIND_OFFSET_CM), 2),
     sensorValid: true,
   }
 }
