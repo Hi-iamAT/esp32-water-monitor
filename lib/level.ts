@@ -8,15 +8,17 @@
  *    calibration with the container EMPTY. It is the reference plane, not
  *    necessarily the physical container height.
  *  - `distanceCm` (d): current sensor → water-surface distance.
- *  - The top 2 cm directly below the sensor can never be measured (HC-SR04
+ *  - The top `O` cm directly below the sensor can never be measured (HC-SR04
  *    blind zone / sensor-to-rim offset), so the usable fill height is
- *    `D0 − 2 cm` — NOT `D0`.
- *  - water_height_cm = D0 − d        (0 when empty, D0−2 at the blind zone)
- *  - percent         = (D0 − d)/(D0 − 2) × 100, clamped 0…100
- *  - free_space_cm   = max(0, d − 2)  (surface up to the blind-zone edge)
+ *    `D0 − O` — NOT `D0`. `O` comes from the firmware's
+ *    `SENSOR_TO_RIM_OFFSET_CM`; the device reports it implicitly through
+ *    `free_space_cm`, so `inferBlindOffset()` can recover it per reading.
+ *  - water_height_cm = D0 − d        (0 when empty, D0−O at the blind zone)
+ *  - percent         = (D0 − d)/(D0 − O) × 100, clamped 0…100
+ *  - free_space_cm   = max(0, d − O)  (surface up to the blind-zone edge)
  *
- * Example: D0 = 27.0, d = 8.6
- *   → height 18.4 cm, percent 73.6 %, free space 6.6 cm
+ * Example: D0 = 27.0, d = 8.6, O = 2.5
+ *   → height 18.4 cm, percent 75.1 %, free space 6.1 cm
  */
 
 /** HC-SR04 style sensor: echoes closer than ~2 cm are unreliable. */
@@ -25,11 +27,12 @@ export const SENSOR_MIN_DISTANCE_CM = 2
 export const SENSOR_MAX_DISTANCE_CM = 400
 
 /**
- * Blind zone / sensor-to-rim offset, in cm. Must match the firmware's
- * `SENSOR_TO_RIM_OFFSET_CM` (2.0f): the percentage is measured against the
- * usable height `D0 − 2` and the free space excludes the top 2 cm.
+ * Fallback blind zone / sensor-to-rim offset, in cm. The firmware's
+ * `SENSOR_TO_RIM_OFFSET_CM` is authoritative (currently 2.5f) and the ingest
+ * recovers it from the device's reported `free_space_cm`; this constant is
+ * only used when that cannot be recovered (near-full / legacy readings).
  */
-export const SENSOR_BLIND_OFFSET_CM = 2
+export const SENSOR_BLIND_OFFSET_CM = 2.5
 
 /** A distance this far beyond the calibration reference is treated as invalid. */
 export const DISTANCE_OVERFLOW_MARGIN_FACTOR = 1.2
@@ -77,10 +80,15 @@ export function isDistancePlausible(
  * Derive the full level summary from a raw sensor distance.
  * Invalid readings are reported with `sensorValid: false` and zeros elsewhere
  * — invalid readings are still worth storing (see `device_events.sensor_error`).
+ *
+ * `blindOffsetCm` is the device's own sensor-to-rim offset (see
+ * `inferBlindOffset`), so the site always matches the firmware's math.
+ * Defaults to `SENSOR_BLIND_OFFSET_CM` when it cannot be recovered.
  */
 export function computeLevel(
   distanceCm: number,
   emptyDistanceCm: number,
+  blindOffsetCm: number = SENSOR_BLIND_OFFSET_CM,
 ): LevelSummary {
   if (!isDistancePlausible(distanceCm, emptyDistanceCm)) {
     return {
@@ -91,12 +99,13 @@ export function computeLevel(
       sensorValid: false,
     }
   }
-  // Usable fill height ends 2 cm below the sensor (blind zone) — matches
-  // the firmware: percent = height / (D0 − 2) × 100.
-  const usableHeightCm = Math.max(
-    emptyDistanceCm - SENSOR_BLIND_OFFSET_CM,
-    0.01,
-  )
+  const blindOffset =
+    Number.isFinite(blindOffsetCm) && blindOffsetCm > 0 && blindOffsetCm < 20
+      ? blindOffsetCm
+      : SENSOR_BLIND_OFFSET_CM
+  // Usable fill height ends `blindOffset` cm below the sensor (blind zone) —
+  // matches the firmware: percent = height / (D0 − offset) × 100.
+  const usableHeightCm = Math.max(emptyDistanceCm - blindOffset, 0.01)
   const waterHeightCm = Math.min(
     Math.max(0, emptyDistanceCm - distanceCm),
     usableHeightCm,
@@ -106,10 +115,29 @@ export function computeLevel(
     distanceCm: round(distanceCm, 2),
     waterHeightCm: round(waterHeightCm, 2),
     waterLevelPercent: round(percent, 1),
-    // Free space excludes the unmeasurable 2 cm below the sensor.
-    freeSpaceCm: round(Math.max(0, distanceCm - SENSOR_BLIND_OFFSET_CM), 2),
+    // Free space excludes the unmeasurable blind zone below the sensor.
+    freeSpaceCm: round(Math.max(0, distanceCm - blindOffset), 2),
     sensorValid: true,
   }
+}
+
+/**
+ * Recover the sensor-to-rim offset (`O`) a reading was computed with.
+ *
+ * The firmware uploads `free_space_cm = max(0, d − O)` and the server stores
+ * exactly that, so `d − free_space` is `O` whenever free space is positive.
+ * Returns null for near-full readings (free space clamped to 0) where the
+ * offset is not observable.
+ */
+export function inferBlindOffset(
+  distanceCm: number,
+  freeSpaceCm: number,
+): number | null {
+  if (!(freeSpaceCm > 0)) return null
+  const offset = distanceCm - freeSpaceCm
+  return Number.isFinite(offset) && offset > 0 && offset < 20
+    ? round(offset, 1)
+    : null
 }
 
 export type LevelStatus =

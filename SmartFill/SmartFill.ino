@@ -5,7 +5,7 @@
   GPIO map:
     HC-SR04 TRIG  5       HC-SR04 ECHO 18 (through voltage divider)
     OLED SDA     21       OLED SCL     22 (SSD1306 I2C, address 0x3C)
-    Buzzer       23       (2N2222 transistor driver; GPIO HIGH = buzzer ON)
+    Buzzer       23       (passive buzzer module; driven with a ~2.7 kHz tone)
     Green LED    15       Blue LED     16       Red LED 17
     OK button    32       RESET button 33 (buttons to GND, INPUT_PULLUP)
     Relay IN     19       (relay module; set RELAY_ACTIVE_LOW below)
@@ -54,17 +54,22 @@ static const uint8_t PIN_TRIG       = 5;
 static const uint8_t PIN_ECHO       = 18;
 static const uint8_t PIN_OLED_SDA   = 21;
 static const uint8_t PIN_OLED_SCL   = 22;
-static const uint8_t PIN_BUZZER     = 19;
+static const uint8_t PIN_BUZZER     = 23;
 static const uint8_t PIN_LED_GREEN  = 15;
 static const uint8_t PIN_LED_BLUE   = 16;
 static const uint8_t PIN_LED_RED    = 17;
 static const uint8_t PIN_BUTTON_OK  = 32;
 static const uint8_t PIN_BUTTON_RST = 33;
-static const uint8_t PIN_RELAY      = 23;
+static const uint8_t PIN_RELAY      = 19;
 
 // false = GPIO HIGH turns the relay ON. Use true for an active-low relay board.
 // If your relay energizes at boot or works in reverse, verify its input logic.
 static const bool RELAY_ACTIVE_LOW = false;
+
+// The buzzer is a passive module (it has its own driver on the PCB), so the
+// ESP32 must feed it a square wave, not a steady DC level. Adjust this pitch
+// (usually 2-4 kHz) for the loudest output on your particular module.
+static const uint32_t BUZZER_TONE_HZ = 2700;
 
 // -------------------- Hardware / operating settings --------------------
 #define SCREEN_WIDTH 128
@@ -76,7 +81,7 @@ static const float MIN_DISTANCE_CM = 2.0f;
 static const float MAX_DISTANCE_CM = 400.0f;
 // Distance from the ultrasonic sensor face to the maximum safe water surface.
 // Measure this physically. Keep it above the HC-SR04 blind zone.
-static const float SENSOR_TO_RIM_OFFSET_CM = 2.0f;
+static const float SENSOR_TO_RIM_OFFSET_CM = 2.5f;
 
 // Automatic pump control thresholds (independent of LED/buzzer thresholds).
 static const float PUMP_START_PERCENT = 10.0f;
@@ -178,9 +183,27 @@ unsigned long currentPumpRuntimeSeconds() {
   return (millis() - pumpStartedMs) / 1000UL;
 }
 
+// Passive buzzer: produce a tone while "on", silence while "off".
+void buzzerInit() {
+  pinMode(PIN_BUZZER, OUTPUT);
+  digitalWrite(PIN_BUZZER, LOW);
+}
+
 void setBuzzer(bool on) {
+  if (on == buzzerState) return;
   buzzerState = on;
-  digitalWrite(PIN_BUZZER, on ? HIGH : LOW);
+  if (on) tone(PIN_BUZZER, BUZZER_TONE_HZ);
+  else    noTone(PIN_BUZZER);
+}
+
+// Two short beeps at boot so you can confirm the buzzer and GPIO are working.
+void buzzerSelfTest() {
+  for (uint8_t i = 0; i < 2; i++) {
+    setBuzzer(true);
+    delay(120);
+    setBuzzer(false);
+    delay(120);
+  }
 }
 
 void allIndicatorsOff() {
@@ -706,7 +729,7 @@ void setup() {
   pinMode(PIN_LED_GREEN, OUTPUT);
   pinMode(PIN_LED_BLUE, OUTPUT);
   pinMode(PIN_LED_RED, OUTPUT);
-  pinMode(PIN_BUZZER, OUTPUT);
+  buzzerInit();
   pinMode(PIN_BUTTON_OK, INPUT_PULLUP);
   pinMode(PIN_BUTTON_RST, INPUT_PULLUP);
 
@@ -715,6 +738,7 @@ void setup() {
   pinMode(PIN_RELAY, OUTPUT);
   pumpOn = false;
   allIndicatorsOff();
+  buzzerSelfTest();
 
   Wire.begin(PIN_OLED_SDA, PIN_OLED_SCL);
   oledReady = display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDRESS);

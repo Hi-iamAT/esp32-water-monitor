@@ -19,7 +19,21 @@ type CommandInfo = {
   updated_at: string | null;
   expires_at: string | null;
   acknowledged_at: string | null;
+  /** null = the row was written by the device (mode chosen with OK). */
+  updated_by?: string | null;
 };
+
+/** Prefer whichever command is newer (device sync vs. this tab). */
+function newestCommand(
+  a: CommandInfo | null,
+  b: CommandInfo | null,
+): CommandInfo | null {
+  if (!a) return b;
+  if (!b) return a;
+  const ta = a.updated_at ? Date.parse(a.updated_at) : 0;
+  const tb = b.updated_at ? Date.parse(b.updated_at) : 0;
+  return tb >= ta ? b : a;
+}
 
 type Props = {
   deviceCode: string;
@@ -55,7 +69,11 @@ export function PumpControl({
   const [saved, setSaved] = useState<CommandInfo | null>(null);
   const rateLimited = useRef(0);
 
-  const shown: CommandInfo | null = saved ?? command;
+  // A device-side mode choice (1×/2× OK) is written to device_commands by
+  // the ingest API; show it as soon as it is newer than this tab's request.
+  const shown: CommandInfo | null = newestCommand(saved, command);
+  const shownFromDevice =
+    shown === command && command !== null && command.updated_by == null;
   const shownRef = useRef<CommandInfo | null>(shown);
   useEffect(() => {
     shownRef.current = shown;
@@ -139,6 +157,7 @@ export function PumpControl({
         updated_at: data.updated_at ?? null,
         expires_at: data.expires_at ?? null,
         acknowledged_at: null,
+        updated_by: null,
       });
     } catch {
       if (!silent) setFeedback({ ok: false, text: "Network error — try again." });
@@ -232,6 +251,11 @@ export function PumpControl({
                 {shown.mode}
                 {shown.mode === "MANUAL" ? ` + ${shown.pump}` : ""}
               </strong>
+              {shownFromDevice && (
+                <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                  set on device
+                </span>
+              )}
               {manualActive && (
                 <>
                   {" "}· expires in{" "}

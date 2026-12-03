@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { DeviceCommand, PumpEvent, Reading } from "@/types/database";
@@ -37,15 +37,28 @@ export function DashboardLive({ initial }: { initial: DashboardSnapshot }) {
     realtimeOn: false,
   }));
   if (co.initial !== initial) {
+    // Adopt the fresh snapshot unless realtime already has newer data — but
+    // always adopt when the active container changed (device calibration).
+    const containerChanged =
+      co.snap.activeContainer?.id !== initial.activeContainer?.id;
     setCo({
       initial: initial,
-      snap: co.realtimeOn ? co.snap : initial,
+      snap: co.realtimeOn && !containerChanged ? co.snap : initial,
       now: new Date(
         Math.max(co.now.getTime(), new Date(initial.now).getTime()),
       ),
       realtimeOn: co.realtimeOn,
     });
   }
+
+  // Track the active container outside the realtime callbacks so a reading
+  // for a newly-calibrated container can trigger a fresh snapshot.
+  const activeContainerIdRef = useRef<string | null>(
+    initial.activeContainer?.id ?? null,
+  );
+  useEffect(() => {
+    activeContainerIdRef.current = co.snap.activeContainer?.id ?? null;
+  }, [co.snap.activeContainer?.id]);
 
   // Ticking clock (client only, after hydration; async callback = allowed).
   useEffect(() => {
@@ -72,19 +85,34 @@ export function DashboardLive({ initial }: { initial: DashboardSnapshot }) {
         { event: "INSERT", schema: "public", table: "readings" },
         (payload) => {
           const reading = payload.new as Reading;
+          // A reading for another container means the device was recalibrated
+          // and a new container became active — reload the whole snapshot.
+          if (activeContainerIdRef.current !== reading.container_id) {
+            router.refresh();
+            return;
+          }
           setCo((prev) => {
             const s = prev.snap;
-            const merged =
-              s.activeContainer?.id === reading.container_id
-                ? {
-                    ...s,
-                    latestReading: reading,
-                    recentReadings: [
-                      reading,
-                      ...s.recentReadings.filter((r) => r.id !== reading.id),
-                    ].slice(0, 10),
-                  }
-                : s;
+            // Keep "runtime today" in step with the device's current run
+            // (the snapshot already included the previous run duration).
+            const prevRun = s.latestReading?.pump_status
+              ? (s.latestReading.pump_runtime_seconds ?? 0)
+              : 0;
+            const nextRun = reading.pump_status
+              ? (reading.pump_runtime_seconds ?? 0)
+              : 0;
+            const merged = {
+              ...s,
+              latestReading: reading,
+              recentReadings: [
+                reading,
+                ...s.recentReadings.filter((r) => r.id !== reading.id),
+              ].slice(0, 10),
+              todayPumpSeconds:
+                s.todayPumpSeconds === null
+                  ? null
+                  : Math.max(0, s.todayPumpSeconds - prevRun + nextRun),
+            };
             return { ...prev, now: new Date(), realtimeOn: true, snap: merged };
           });
         },
@@ -135,8 +163,9 @@ export function DashboardLive({ initial }: { initial: DashboardSnapshot }) {
       )
       .on(
         "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "device_commands" },
+        { event: "*", schema: "public", table: "device_commands" },
         (payload) => {
+          if (payload.eventType === "DELETE") return;
           const cmd = payload.new as DeviceCommand;
           setCo((prev) => {
             const s = prev.snap;
@@ -161,7 +190,7 @@ export function DashboardLive({ initial }: { initial: DashboardSnapshot }) {
       void supabase.removeChannel(channel);
     };
     // Re-subscribe when the snapshot turns live (demo → configured).
-  }, [co.initial.source]);
+  }, [co.initial.source, router]);
 
   // Polling fallback while nothing flows through the socket.
   useEffect(() => {

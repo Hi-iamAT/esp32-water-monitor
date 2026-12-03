@@ -1,7 +1,11 @@
 import { formatLastSeen } from "@/lib/view-helpers";
 import type { DashboardSnapshot } from "@/lib/view-types";
 import type { ControlMode, PumpEvent } from "@/types/database";
-import { levelStatus } from "@/lib/level";
+import {
+  inferBlindOffset,
+  levelStatus,
+  SENSOR_BLIND_OFFSET_CM,
+} from "@/lib/level";
 import { Card, Stat, EmptyState } from "@/components/Card";
 import { LevelStatusChip, StatusChip } from "@/components/StatusChip";
 import { WaterLevelDisplay } from "@/components/WaterLevelDisplay";
@@ -41,6 +45,21 @@ export function DashboardView({
   const percent = latestReading?.water_level_percent ?? null;
   const percentNumber =
     percent !== null && latestReading?.sensor_valid ? percent : null;
+
+  // Offset the device actually used for this reading (recovered from its
+  // reported free space), so labels match the OLED exactly.
+  const blindOffsetCm = latestReading
+    ? (inferBlindOffset(
+        latestReading.distance_cm,
+        latestReading.free_space_cm,
+      ) ?? SENSOR_BLIND_OFFSET_CM)
+    : SENSOR_BLIND_OFFSET_CM;
+  const usableHeightCm = activeContainer
+    ? Math.round(
+        Math.max(Number(activeContainer.empty_distance_cm) - blindOffsetCm, 0) *
+          10,
+      ) / 10
+    : null;
 
   /* ── SmartFill 2.0 pump state — ACTUAL device data only ─── */
   const actualPump: boolean | null = latestReading?.pump_status ?? null;
@@ -104,10 +123,7 @@ export function DashboardView({
           }
           sub={
             activeContainer
-              ? `ref ${activeContainer.empty_distance_cm} cm · usable ${Math.max(
-                  Number(activeContainer.empty_distance_cm) - 2,
-                  0,
-                )} cm (2 cm blind zone)`
+              ? `ref ${activeContainer.empty_distance_cm} cm · usable ${usableHeightCm} cm (${blindOffsetCm} cm blind zone)`
               : undefined
           }
         />
@@ -116,7 +132,11 @@ export function DashboardView({
           value={
             latestReading?.sensor_valid ? `${latestReading.free_space_cm} cm` : "—"
           }
-          sub={latestReading?.sensor_valid ? "surface → 2 cm blind-zone edge" : undefined}
+          sub={
+            latestReading?.sensor_valid
+              ? `surface → ${blindOffsetCm} cm blind-zone edge`
+              : undefined
+          }
         />
         <Stat
           label="Device status"
@@ -131,6 +151,12 @@ export function DashboardView({
             <>
               {device.device_code} · last seen{" "}
               {formatLastSeen(device.last_seen, now)}
+              {device.firmware_version
+                ? ` · fw ${device.firmware_version}`
+                : ""}
+              {typeof device.last_wifi_rssi === "number"
+                ? ` · Wi-Fi ${device.last_wifi_rssi} dBm`
+                : ""}
             </>
           }
         />

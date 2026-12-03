@@ -1,7 +1,7 @@
 /* secrets.h — fill in, never commit to GitHub */
 
-#define WIFI_SSID        "REDMI Note 17"
-#define WIFI_PASSWORD    "11223344"
+#define WIFI_SSID        "Redowan"
+#define WIFI_PASSWORD    "01610142404"
 
 /* Your Vercel URL — no trailing slash */
 #define SERVER_URL       "https://hydrolevel.vercel.app"

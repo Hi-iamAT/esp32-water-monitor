@@ -43,6 +43,10 @@ type Payload = {
   pump_runtime_seconds?: number | string;
   system_started?: boolean;
   pump_locked?: boolean;
+  /** Sensor-to-rim blind-zone offset used by the device (cm, e.g. 2.5). */
+  sensor_offset_cm?: number | string;
+  /** True when the user just picked AUTO/MANUAL on the ESP32 and wants device_commands synced. */
+  sync_command?: boolean;
   /** Firmware-supplied reason (e.g. AUTO_LOW, MANUAL_CMD, TANK_FULL, MAX_RUNTIME). */
   stop_reason?: string;
   reason?: string;
@@ -205,7 +209,29 @@ export async function POST(request: NextRequest) {
 
   const emptyDistance = Number(container.empty_distance_cm);
   const plausible = isDistancePlausible(distance, emptyDistance);
-  const level = computeLevel(distance, emptyDistance);
+
+  // Mirror the device's own math. The firmware uses SENSOR_TO_RIM_OFFSET_CM
+  // for the usable height and free space but does not send the offset
+  // directly. It does send `free_space_cm = max(0, d − offset)`, so the
+  // offset is recoverable exactly — and follows future firmware changes.
+  const reportedOffset = toNumber(body.sensor_offset_cm);
+  const reportedFree = toNumber(body.free_space_cm);
+  const inferredOffset =
+    reportedFree !== null && reportedFree > 0
+      ? Math.round((distance - reportedFree) * 10) / 10
+      : null;
+  const sensorOffsetCm =
+    reportedOffset !== null && reportedOffset > 0 && reportedOffset < 20
+      ? Math.round(reportedOffset * 10) / 10
+      : inferredOffset !== null && inferredOffset > 0 && inferredOffset < 20
+        ? inferredOffset
+        : null;
+
+  const level = computeLevel(
+    distance,
+    emptyDistance,
+    sensorOffsetCm ?? undefined,
+  );
 
   // Reduced validity: ESP32's own sensor_valid + physical plausibility.
   const sensorValid = (body.sensor_valid ?? true) && plausible;
@@ -213,13 +239,22 @@ export async function POST(request: NextRequest) {
   /* ── 4. Threshold-crossing bookkeeping (before insert) ─── */
   const prevReadingRow = await supabase
     .from("readings")
-    .select("water_level_percent, sensor_valid, pump_status")
+    // `*` keeps this working before/after the pump migration: missing optional
+    // columns are simply absent instead of making the whole query fail.
+    .select("*")
     .eq("container_id", container.id)
     .order("recorded_at", { ascending: false })
     .limit(1)
     .maybeSingle();
   const previous = (prevReadingRow.data ?? null) as
-    | Pick<Reading, "water_level_percent" | "sensor_valid" | "pump_status">
+    | Pick<
+        Reading,
+        | "water_level_percent"
+        | "sensor_valid"
+        | "pump_status"
+        | "control_mode"
+        | "system_started"
+      >
     | null;
 
   const threshold = Number(device.threshold_buzzer);
@@ -242,6 +277,8 @@ export async function POST(request: NextRequest) {
   const pumpRuntime = toNumber(body.pump_runtime_seconds);
   const pumpRuntimeSeconds =
     pumpRuntime === null ? null : Math.max(0, Math.round(pumpRuntime));
+  const systemStarted =
+    typeof body.system_started === "boolean" ? body.system_started : null;
 
   const reading: Reading = {
     id: 0,
@@ -255,7 +292,7 @@ export async function POST(request: NextRequest) {
     pump_status: body.pump_status ?? null,
     control_mode: controlMode,
     pump_runtime_seconds: pumpRuntimeSeconds,
-    system_started: typeof body.system_started === "boolean" ? body.system_started : null,
+    system_started: systemStarted,
     pump_locked: typeof body.pump_locked === "boolean" ? body.pump_locked : null,
     recorded_at: new Date().toISOString(),
   };
@@ -407,7 +444,33 @@ export async function POST(request: NextRequest) {
   }
 
   /* ── 7. Config ack + command channel ─────────────────────
-     The response doubles as a config channel, and now ALSO carries
+     The ESP32 chooses its mode only when the user presses OK after boot:
+     system_started flips false → true (1× OK = AUTO, 2× OK = MANUAL).
+     Mirror that choice into device_commands so the website shows the
+     device's mode. Website commands are never overwritten here: the device
+     applies them without flipping system_started. `sync_command` is an
+     optional fast-path for firmware that asks for an immediate sync. */
+  const startedNow =
+    controlMode !== null &&
+    systemStarted === true &&
+    previous?.system_started === false;
+  if ((startedNow || body.sync_command === true) && controlMode) {
+    const nowIso = new Date().toISOString();
+    await supabase.from("device_commands").upsert(
+      {
+        device_code: device.device_code,
+        mode: controlMode,
+        pump: "OFF",
+        updated_at: nowIso,
+        expires_at: null,
+        updated_by: null,
+        acknowledged_at: nowIso,
+      },
+      { onConflict: "device_code" },
+    );
+  }
+
+  /* The response doubles as a config channel, and now ALSO carries
      the current pump command — so a device that POSTs regularly
      doesn't need a separate GET /api/device-command poll. */
   const { data: commandRow } = await supabase

@@ -9,7 +9,7 @@ import {
 } from "@/app/actions";
 import type { Device } from "@/types/database";
 import type { ContainersData } from "@/lib/view-types";
-import { levelStatus } from "@/lib/level";
+import { levelStatus, SENSOR_BLIND_OFFSET_CM } from "@/lib/level";
 import { StatusChip, LevelStatusChip } from "@/components/StatusChip";
 
 export function ContainerManager({
@@ -61,8 +61,9 @@ function CalibrateForm({ devices }: { devices: Device[] }) {
       <p className="mt-1 max-w-xl text-xs text-[#5b7083]">
         With the container <strong className="text-[#132a3e]">empty</strong>, measure the distance from the
         ultrasonic sensor to the water surface. That reference (D0) defines 0%.
-        100% is reached 2 cm below the sensor — the HC-SR04 blind zone is
-        excluded from the usable height (matching the device firmware).
+        100% is reached {SENSOR_BLIND_OFFSET_CM} cm below the sensor — the
+        HC-SR04 blind zone is excluded from the usable height (matching the
+        device firmware).
       </p>
 
       <form

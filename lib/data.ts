@@ -482,8 +482,8 @@ function mockReadingFor(
   now: Date,
   percent: number,
 ): Reading {
-  // Demo data follows the real conventions: 100% is reached 2 cm below the
-  // sensor (blind zone), and free space excludes those 2 cm.
+  // Demo data follows the real conventions: 100% is reached at the
+  // sensor-to-rim offset (blind zone), and free space excludes it.
   const usableHeight = Math.max(emptyDistance - SENSOR_BLIND_OFFSET_CM, 0.01);
   const height = (usableHeight * percent) / 100;
   const distance = Math.max(
