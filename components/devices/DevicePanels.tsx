@@ -205,7 +205,7 @@ export function DeviceCard({
             <StatusChip variant="offline">Awaiting data</StatusChip>
           )}
         </Row>
-        <Row label="Buzzer threshold">
+        <Row label="High-water alert">
           {device.threshold_buzzer}%
         </Row>
         <Row label="Registered">

@@ -249,7 +249,7 @@ function DeviceConfigCard({ device }: { device: Device }) {
             { label: "LED 25%", value: t25, set: setT25, hint: "1st LED on at" },
             { label: "LED 50%", value: t50, set: setT50, hint: "2nd LED" },
             { label: "LED 75%", value: t75, set: setT75, hint: "3rd LED" },
-            { label: "Buzzer", value: buzzer, set: setBuzzer, hint: "alarm at" },
+            { label: "High-water alert", value: buzzer, set: setBuzzer, hint: "website event at" },
           ].map((f) => (
             <div key={f.label}>
               <label className="mb-1 block text-xs font-medium text-slate-600">

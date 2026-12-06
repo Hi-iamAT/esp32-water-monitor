@@ -105,7 +105,7 @@ export function WaterLevelDisplay({
           )}
           <p>{LEVEL_STATUS_LABEL[status]}</p>
           <p className="text-[11px] leading-4 text-slate-400">
-            Dashed line = 90% buzzer threshold.
+            Dashed line = 90% high-water mark.
             <br />
             Ticks = 25 / 50 / 75% LEDs.
           </p>
