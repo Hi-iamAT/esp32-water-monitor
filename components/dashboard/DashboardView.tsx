@@ -269,8 +269,14 @@ export function DashboardView({
       </div>
 
       <p className="px-1 text-xs text-slate-400">
-        Last updated {formatClock(snap.now)} ·{" "}
-        {source === "live" ? "streaming via Supabase Realtime" : "demo data"}
+        {source === "live" ? (
+          <>
+            Live — auto-refreshing on every new reading · synced{" "}
+            {formatClock(snap.now)}
+          </>
+        ) : (
+          <>Last updated {formatClock(snap.now)} · demo data</>
+        )}
       </p>
     </div>
   );
