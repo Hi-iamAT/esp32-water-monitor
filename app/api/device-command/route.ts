@@ -29,11 +29,23 @@ type CommandPayload = {
   acknowledged: boolean;
 };
 
+function json(body: object, status = 200) {
+  const text = JSON.stringify(body);
+  return new Response(text, {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      // Commands are time-sensitive; never let Vercel or the device cache them.
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
 export async function GET(request: NextRequest) {
   const apiKey = extractApiKey(request);
   const deviceCode = request.nextUrl.searchParams.get("device_code")?.trim();
   if (!apiKey || !deviceCode) {
-    return Response.json({ ok: false, error: "missing_credentials" }, { status: 401 });
+    return json({ ok: false, error: "missing_credentials" }, 401);
   }
 
   const apiKeyHash = crypto
@@ -43,9 +55,9 @@ export async function GET(request: NextRequest) {
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!supabaseUrl || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    return Response.json(
+    return json(
       { ok: false, error: "server_not_configured", hint: "set SUPABASE env vars" },
-      { status: 503 },
+      503,
     );
   }
   const supabase = createSupabaseServiceClient();
@@ -58,7 +70,7 @@ export async function GET(request: NextRequest) {
     .eq("api_key_hash", apiKeyHash)
     .maybeSingle();
   if (!deviceRow) {
-    return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+    return json({ ok: false, error: "unauthorized" }, 401);
   }
 
   /* ── 2. Read the current command ───────────────────────── */
@@ -125,7 +137,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return Response.json({
+  return json({
     ok: true,
     mode: command.mode,
     pump: command.pump,

@@ -59,7 +59,16 @@ const CORS = {
 };
 
 function json(body: object, status = 200) {
-  return Response.json(body, { status, headers: CORS });
+  const text = JSON.stringify(body);
+  return new Response(text, {
+    status,
+    headers: {
+      ...CORS,
+      "Content-Type": "application/json",
+      // Never cache device ingest responses; every POST carries new state.
+      "Cache-Control": "no-store",
+    },
+  });
 }
 
 export async function OPTIONS() {
@@ -455,19 +464,37 @@ export async function POST(request: NextRequest) {
     systemStarted === true &&
     previous?.system_started === false;
   if ((startedNow || body.sync_command === true) && controlMode) {
-    const nowIso = new Date().toISOString();
-    await supabase.from("device_commands").upsert(
-      {
-        device_code: device.device_code,
-        mode: controlMode,
-        pump: "OFF",
-        updated_at: nowIso,
-        expires_at: null,
-        updated_by: null,
-        acknowledged_at: nowIso,
-      },
-      { onConflict: "device_code" },
-    );
+    // Never clobber a fresh website MANUAL/ON that is still waiting for the
+    // device to apply it (for example, a click that happened while the device
+    // was booting). Only a stale/device-originated row gets overwritten.
+    const { data: existingCommand } = await supabase
+      .from("device_commands")
+      .select("mode, pump, expires_at, updated_by")
+      .eq("device_code", device.device_code)
+      .maybeSingle();
+
+    const freshWebsiteManual =
+      existingCommand?.updated_by != null &&
+      existingCommand.mode === "MANUAL" &&
+      existingCommand.pump === "ON" &&
+      (existingCommand.expires_at === null ||
+        new Date(existingCommand.expires_at).getTime() > Date.now());
+
+    if (!freshWebsiteManual) {
+      const nowIso = new Date().toISOString();
+      await supabase.from("device_commands").upsert(
+        {
+          device_code: device.device_code,
+          mode: controlMode,
+          pump: "OFF",
+          updated_at: nowIso,
+          expires_at: null,
+          updated_by: null,
+          acknowledged_at: nowIso,
+        },
+        { onConflict: "device_code" },
+      );
+    }
   }
 
   /* The response doubles as a config channel, and now ALSO carries
